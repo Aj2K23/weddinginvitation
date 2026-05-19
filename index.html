@@ -2441,24 +2441,37 @@
             let autoScrollActive = false;
             let autoScrollRAF = null;
             let userIdleTimer = null;
+            let currentScroll = window.scrollY;
             const SCROLL_SPEED = 2.2;   // px per frame (~132px/s at 60fps)
             const RESUME_DELAY = 4000;  // ms idle before resuming
 
             function startAutoScroll() {
                 if (autoScrollActive) return;
                 autoScrollActive = true;
+                currentScroll = window.scrollY;
+                document.documentElement.style.scrollBehavior = 'auto';
+                
                 function step() {
                     if (!autoScrollActive) return;
                     const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
-                    if (window.scrollY >= maxScroll) { autoScrollActive = false; return; }
-                    window.scrollBy(0, SCROLL_SPEED);
+                    if (currentScroll >= maxScroll) { 
+                        autoScrollActive = false; 
+                        document.documentElement.style.scrollBehavior = '';
+                        return; 
+                    }
+                    currentScroll += SCROLL_SPEED;
+                    
+                    window.scrollTo(0, Math.round(currentScroll));
+                    
                     autoScrollRAF = requestAnimationFrame(step);
                 }
                 autoScrollRAF = requestAnimationFrame(step);
             }
 
             function pauseAutoScroll() {
+                if (!autoScrollActive) return;
                 autoScrollActive = false;
+                document.documentElement.style.scrollBehavior = '';
                 cancelAnimationFrame(autoScrollRAF);
                 clearTimeout(userIdleTimer);
                 // Resume after idle delay
@@ -2566,6 +2579,12 @@
 
             function onScroll() {
                 updateProgress();
+                
+                // If it is a user manual scroll, pause the auto-scroll safely
+                if (autoScrollActive && Math.abs(window.scrollY - Math.round(currentScroll)) > 8) {
+                    pauseAutoScroll();
+                }
+                
                 if (window.innerWidth < 768) return;
                 parallaxImgs.forEach(img => {
                     const rect = img.getBoundingClientRect();
